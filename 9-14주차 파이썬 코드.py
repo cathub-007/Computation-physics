@@ -154,8 +154,8 @@ knn.fit(x_train, y_train.values.ravel())
 import numpy as np
 
 #'sepal length (cm)', 'sepal width (cm)', 'petal length (cm)','petal width (cm)' 을 임의로 정한
-#5,2.91,0.2의 수치로 정함
-Our_x=np.array([[5,2.91,0.2]])
+#5,2.9,1,0.2의 수치로 정함
+Our_x=np.array([[5,2.9,1,0.2]])
 # Our_x
 
 #임의의 데이터로 prediction
@@ -171,7 +171,7 @@ y_test_flatten=np.array(y_test).flatten()
 
 print("테스트 세트의 정확도: {:.2f}".format(np.mean(y_pred == y_test_flatten)))
 
-print("테스트 세트의 정확도: {:.2f}".format(knn.score(x_test == y_test_flatten)))
+print("테스트 세트의 정확도: {:.2f}".format(knn.score(x_test , y_test_flatten)))
 
 
 
@@ -402,7 +402,7 @@ X=np.linspace(0,2*np.pi,N).reshape(N,1)
 y=np.sin(X)
 y+=0.2*np.random.rand(N,1)
 
-polynomial=PolynomialFeatures(defree=3,include_bias=False)
+polynomial=PolynomialFeatures(degree=3,include_bias=False)
 sin_new_feature=polynomial.fit_transform(X)
 
 print('기존의 x[0]:',X[1])
