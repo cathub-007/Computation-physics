@@ -1012,13 +1012,17 @@ logreg=LogisticRegression(C=1000, max_iter=1000)
 logreg.fit(X_scaled, y)
 
 #create example dataframe
-example_df=pd.DataFrame({'worst_concave_points': X.flatten(),'dignosis':y}) #extract probabilities for class 1
-example_df=example_df.sort_values(by='worst_concave_points')
+example_df=pd.DataFrame({'worst_concave_points': X.flatten(),'dignosis':y})
 
+#X.flatten()을 통해 'worst_concave_pints' 데이터를 1차원 배열로 변환
+
+#Add logistic regression predictions
+example_df['logistic_preds']=logreg.predict_proba(X_scaled)[:,1]  #extract probabilities for class 1
+example_df=example_df.sort_values(by='worst_concave_points')
 #sort_values를 통해 'worst_concave_points' 데이터를 오름차순으로 정렬
 
 #6)plot logistic regression predictions
-plt.scatter(example_df['worst_concave_points'], example_df['diagnosis'], label='Data points')
+plt.scatter(example_df['worst_concave_points'], example_df['dignosis'], label='Data points')
 plt.plot(example_df['worst_concave_points'], example_df['logistic_preds'], color='red', label='Logistic Regression')
 plt.ylabel('malignant (1) or benign (0)', fontsize=12)
 plt.xlabel('worst concave points', fontsize=12)
