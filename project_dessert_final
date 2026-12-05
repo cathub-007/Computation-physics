@@ -1,0 +1,317 @@
+### 26-2 전산물리학 프로젝트
+## 2330007 김유민
+## 본 분석: 13종 디저트의 검색 관심도 분석
+#==============================================================
+import os
+import pandas as pd
+import matplotlib.pyplot as plt
+import tkinter as tk
+from tkinter import ttk
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+# 그래프에서 한글이 깨져서 chatGPT에게 해결 방법을 물어보고 폰트 설정 코드를 받음
+# 한글 폰트 설정
+plt.rcParams["font.family"] = "Malgun Gothic"
+plt.rcParams["axes.unicode_minus"] = False
+
+
+## 엑셀 데이터 불러오기=======================================
+salt1 = pd.read_excel("saltbread1.xlsx", header=None)
+salt2 = pd.read_excel("saltbread2.xlsx", header=None)
+salt3 = pd.read_excel("saltbread3.xlsx", header=None)
+
+# 날짜와 검색 관심도 추출: gpt에게 파일에서 원하는 값 불러오는 방법 물어봄
+date = pd.to_datetime(salt1.iloc[7:54, 0]).reset_index(drop=True)
+
+def get_data(file):
+    result = {}
+
+    for i in range(1, 10, 2):
+        name = file.iloc[6, i]
+        value = pd.to_numeric(file.iloc[7:54, i])
+        result[name] = value.reset_index(drop=True)
+
+    return pd.DataFrame(result)
+
+data1 = get_data(salt1)
+data2 = get_data(salt2)
+data3 = get_data(salt3)
+
+print("전체 데이터 개수:", len(date))
+print("분석 기간:", date.iloc[0].strftime("%Y-%m"),"~", date.iloc[-1].strftime("%Y-%m"))
+
+
+## 소금빵을 기준어로 조회한 그룹 보정=================================
+# 1차 그룹의 소금빵을 기준 데이터로 설정
+reference = data1["소금빵"]
+
+# 2차, 3차 그룹의 소금빵 데이터
+salt_2 = data2["소금빵"]
+salt_3 = data3["소금빵"]
+
+# 각 그룹의 평균 비율 계산
+mean_ratio_2 = (salt_2 / reference).mean()
+mean_ratio_3 = (salt_3 / reference).mean()
+
+# 보정 배율 계산
+factor_2 = 1 / mean_ratio_2
+factor_3 = 1 / mean_ratio_3
+
+print("\n==== 보정 배율 ====")
+print("1차 조회:",1)
+print("2차 조회:",factor_2)
+print("3차 조회:",factor_3)
+
+# 월별 비율이 일정한지 확인
+ratio_2 = salt_2 / reference
+ratio_3 = salt_3 / reference
+
+print("\n==== 월별 비율 검증 ====")
+print("2차 비율 범위:", ratio_2.min(), "~", ratio_2.max())
+print("3차 비율 범위:", ratio_3.min(), "~", ratio_3.max())
+
+
+## 13개 디저트 데이터 보정 및 통합=================================
+# gpt에게 세 그룹의 데이터를 합치는 방법 물어봄
+dessert1 = data1.drop(columns=["소금빵"])
+dessert2 = data2.drop(columns=["소금빵"]) * factor_2
+dessert3 = data3.drop(columns=["소금빵"]) * factor_3
+
+# 세 그룹의 디저트 데이터 합치기
+dessert = pd.concat([dessert1, dessert2, dessert3], axis=1)
+
+# 소금빵은 1차 그룹의 기준 데이터 사용
+dessert["소금빵"] = reference
+
+# 날짜 열 추가
+dessert.insert(0, "날짜", date)
+
+print("\n==== 통합 데이터 ====")
+print(dessert)
+
+# 통합 데이터 엑셀 파일 저장
+dessert.to_excel("dessert_integrated.xlsx", index=False)
+print("\n통합 데이터 저장 완료!")
+
+
+## 디저트별 검색 관심도 추이 그래프 ==============================
+plt.figure(figsize=(10, 5))
+
+for name in dessert.columns[1:]:
+    plt.plot(dessert["날짜"], dessert[name], label=name)
+
+plt.title("Dessert Search Trends")
+plt.xlabel("Date")
+plt.ylabel("Search Interest")
+plt.legend()
+plt.xticks(rotation=45)
+plt.grid()
+plt.tight_layout()
+plt.savefig("dessert_all_trends.png")
+plt.show()
+
+
+## 디저트별 최고 관심도 비교 그래프=================================
+dessert_names = []
+peak_values = []
+
+for name in dessert.columns[1:]:
+    dessert_names.append(name)
+    peak_values.append(dessert[name].max())
+
+plt.figure(figsize=(14, 10))
+plt.bar(dessert_names, peak_values)
+plt.title("Peak Search Interest by Dessert")
+plt.xlabel("Dessert")
+plt.ylabel("Peak Search Interest")
+plt.xticks(rotation=60, ha='right', fontsize=9)
+plt.grid(axis="y")
+plt.tight_layout()
+plt.savefig("dessert_peak_comparison.png")
+plt.show()
+
+
+## 디저트별 생애주기 및 평균 감소량 분석===========================
+life_cycle_results = []
+decline_results = []
+
+for name in dessert.columns[1:]:
+
+    # 최고 관심도와 최고점 위치: gpt에게 최고점의 위치를 추출할 수 있는 방법 물어봄(idxmax)
+    peak_value = dessert[name].max()
+    peak_index = dessert[name].idxmax()
+    peak_date = dessert.loc[peak_index, "날짜"]
+
+    if peak_index == 0:
+        peak_position = "관찰 시작 시점"
+    elif peak_index == len(dessert) - 1:
+        peak_position = "관찰 종료 시점"
+    else:
+        peak_position = "기간 중" # gpt에게 표시될 단어 추천 받음 - 기간 중
+
+    # 최고점 이후 데이터
+    after_peak= dessert.loc[peak_index+1:,[name, "날짜"]]
+
+    # 최고 관심도의 절반
+    half_value= peak_value/2
+
+    # 재상승 시기 초기화
+    rebound_date = "-"
+
+    # 최고점 이후 처음 절반 이하가 된 시점: gpt에게 반감 기간을 구현하는 방법 물어보고 아래 코드를 받음
+    below_half = after_peak[after_peak[name] <= half_value]
+
+    if len(below_half) > 0:
+
+        half_index = below_half.index[0]
+        half_date = dessert.loc[half_index, "날짜"]
+        drop_months = half_index - peak_index
+
+        # 절반 이하가 된 이후 두 달 연속 절반을 넘는지 확인
+        after_half = dessert.loc[half_index + 1:]
+        rebound = False
+
+        for i in range(len(after_half) - 1):
+            if (after_half[name].iloc[i] > half_value and
+                    after_half[name].iloc[i + 1] > half_value):
+
+                rebound = True
+                rebound_date = after_half["날짜"].iloc[i]
+                break
+
+        if rebound:
+            rebound_result = "재상승"
+            trend_type = "재상승형"
+        else:
+            rebound_result = "재상승 없음"
+            trend_type = "감소형"
+
+        # 최고점부터 절반 이하가 될 때까지의 평균 감소량
+        start_value = peak_value
+        end_value = dessert.loc[half_index, name]
+        average_decline = (start_value - end_value) / drop_months
+
+    else:
+
+        half_date = "-"
+        drop_months = "-"
+        rebound_result = "판정 불가"
+
+        # 최고점 이후 관찰 기간이 짧으면 판단을 보류
+        if len(after_peak) < 3:
+            trend_type = "관찰 중"
+        else:
+            trend_type = "지속형"
+
+        average_decline = "-"
+
+    # 생애주기 분석 결과 저장
+    life_cycle_results.append([
+        name,
+        round(peak_value, 2),
+        peak_date,
+        peak_position,
+        drop_months,
+        half_date,
+        rebound_result,
+        rebound_date,
+        trend_type
+    ])
+
+    # 평균 감소량 분석 결과 저장
+    if average_decline == "-":
+        decline_value = "-"
+    else:
+        decline_value = round(average_decline, 2)
+
+    decline_results.append([
+        name,
+        round(peak_value, 2),
+        decline_value
+    ])
+
+
+## 분석 결과 데이터프레임 만들기==================================
+
+result_df = pd.DataFrame(
+    life_cycle_results,
+    columns=["디저트","최고 관심도","최고점 시기","최고점 위치","절반 이하까지 걸린 개월","절반 이하가 된 시기","재상승 여부","재상승 시기","유행 유형"])
+
+decline_df = pd.DataFrame(decline_results,columns=["디저트","최고 관심도","최고점 이후 평균 감소량"])
+
+# 날짜를 YYYY-MM 형식으로 변경
+result_df["최고점 시기"] = pd.to_datetime(result_df["최고점 시기"]).dt.strftime("%Y-%m")
+
+result_df["절반 이하가 된 시기"] = pd.to_datetime(result_df["절반 이하가 된 시기"],errors="coerce").dt.strftime("%Y-%m")
+
+result_df["재상승 시기"] = pd.to_datetime(result_df["재상승 시기"],errors="coerce").dt.strftime("%Y-%m")
+
+# 날짜 변환 과정에서 생긴 빈칸을 '-'로 표시 : gpt에게 물어봄
+result_df = result_df.fillna("-")
+
+print("\n==== 디저트별 생애주기 분석 ====")
+print(result_df.to_string(index=False))
+
+print("\n==== 디저트별 평균 관심도 감소량 ====")
+print(decline_df.to_string(index=False))
+
+# 분석 결과를 엑셀 파일로 저장
+result_df.to_excel("dessert_life_cycle.xlsx",index=False)
+decline_df.to_excel("dessert_average_decline.xlsx",index=False)
+
+
+## tkinter로 분석 결과 표 표시================================
+root = tk.Tk()
+root.title("Dessert Life Cycle Analysis")
+root.geometry("1200x450")
+
+title = tk.Label( root,text="Dessert Life Cycle Analysis",font=("Arial", 16, "bold"))
+title.pack(pady=10)
+
+columns = list(result_df.columns)
+
+tree = ttk.Treeview(root,columns=columns,show="headings")
+
+widths = [120, 110, 120, 140, 140, 130, 110, 110, 110]
+
+for i in range(len(columns)):
+    tree.heading(columns[i], text=columns[i])
+    tree.column(columns[i], width=widths[i], anchor="center")
+
+for i in range(len(result_df)):
+    tree.insert("", "end", values=list(result_df.iloc[i]))
+
+# gpt에게 표에서 스크롤 설정하는 방법 물어봄
+scrollbar = ttk.Scrollbar(root,orient="vertical",command=tree.yview)
+
+tree.configure(yscrollcommand=scrollbar.set)
+
+tree.pack(side="left",fill="both",expand=True,padx=10,pady=10)
+scrollbar.pack(side="right",fill="y")
+
+# 평균 감소량 표를 별도 창으로 표시
+decline_window=tk.Toplevel(root)
+decline_window.title("디저트별 평균 관심도 감소량")
+decline_window.geometry("550x400") # gpt에게 창 비율 물어봄
+decline_columns = list(decline_df.columns)
+
+decline_tree = ttk.Treeview(decline_window,columns=decline_columns,show="headings")
+
+decline_widths = [160, 150, 220]
+
+for i in range(len(decline_columns)):
+    decline_tree.heading(decline_columns[i], text=decline_columns[i])
+    decline_tree.column(decline_columns[i],width=decline_widths[i],anchor="center")
+
+for i in range(len(decline_df)):
+    decline_tree.insert("","end",values=list(decline_df.iloc[i]))
+
+decline_tree.pack(fill="both", expand=True)
+
+# 평균 감소량 창을 앞으로 가져오기: 평균 감소량 창이 안 생겨서 gpt에게 물어봤더니 앞으로 가져오기 코드를 알려줌. 적용하니까 창이 보임
+decline_window.lift()
+decline_window.focus_force()
+
+# 창 실행
+root.mainloop()
